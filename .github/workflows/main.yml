@@ -1,4 +1,4 @@
-name: Build EchoEar Music Screen (official v2.6.0) - v6
+name: Build EchoEar Music Screen (official v2.6.0) - v8
 
 on:
   workflow_dispatch:
@@ -447,6 +447,8 @@ jobs:
 
           constexpr int kBands = 36;
           constexpr int kFft = 1024;
+          // dB added per band index: >0 lifts treble (columns on the right), <0 favours bass (left columns only)
+          constexpr float kSpecTilt = -0.30f;
 
           struct Shared {
               std::atomic<bool> active{false};
@@ -551,10 +553,12 @@ jobs:
                   float amp = peak / (kFft / 4.0f);
                   // treble carries much less energy than bass: tilt the response so that higher
                   // pitch lifts the columns further to the right, one after another
-                  float db = 20.0f * log10f(amp + 1e-6f) + b * 0.55f;
+                  float db = 20.0f * log10f(amp + 1e-6f) + b * kSpecTilt;
                   float v = (db + 65.0f) / 45.0f * 100.0f;
                   if (v < 0.0f) v = 0.0f;
                   if (v > 100.0f) v = 100.0f;
+                  // contrast curve: only real peaks reach the top, mid levels stay lower
+                  v = 100.0f * powf(v / 100.0f, 1.6f);
                   if (v > smooth[b]) {
                       smooth[b] = smooth[b] * 0.3f + v * 0.7f;
                   } else {
@@ -789,15 +793,9 @@ jobs:
                       u.peak[0] = 0.0f;
                       u.hold[0] = 0;
                   }
-                  int carry = 0;  // energy spills to the right neighbours: bass lifts the left columns first,
-                                  // higher pitch lifts further columns -> smooth slope from left to right
                   for (int i = 0; i < music_spectrum::kBands; ++i) {
                       int level = kScrollMode ? u.hist[i]
                                               : music_spectrum::shared().level[i].load(std::memory_order_relaxed);
-                      if (!kScrollMode) {
-                          if (carry * 86 / 100 > level) level = carry * 86 / 100;
-                          carry = level;
-                      }
                       int lit = (level * kSeg + 50) / 100;
                       if (lit > kSeg) lit = kSeg;
                       u.lit[i] = lit;
