@@ -1,4 +1,4 @@
-name: Build EchoEar Music Screen (official v2.6.0) - v8
+name: Build EchoEar Music Screen (official v2.6.0) - v9
 
 on:
   workflow_dispatch:
@@ -448,7 +448,7 @@ jobs:
           constexpr int kBands = 36;
           constexpr int kFft = 1024;
           // dB added per band index: >0 lifts treble (columns on the right), <0 favours bass (left columns only)
-          constexpr float kSpecTilt = -0.30f;
+          constexpr float kSpecTilt = -0.50f;
 
           struct Shared {
               std::atomic<bool> active{false};
@@ -558,7 +558,7 @@ jobs:
                   if (v < 0.0f) v = 0.0f;
                   if (v > 100.0f) v = 100.0f;
                   // contrast curve: only real peaks reach the top, mid levels stay lower
-                  v = 100.0f * powf(v / 100.0f, 1.6f);
+                  v = 100.0f * powf(v / 100.0f, 2.0f);
                   if (v > smooth[b]) {
                       smooth[b] = smooth[b] * 0.3f + v * 0.7f;
                   } else {
